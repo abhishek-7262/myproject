@@ -1,0 +1,295 @@
+// ======================
+// BASIC FIND QUERIES (1–20)
+// ======================
+1. // All movies released in 2016
+Movie.find({ year: 2016 })
+
+2. // Movies with IMDB rating greater than 8
+Movie.find({ "imdb.rating": { $gt: 8 } })
+
+3. // Movies in Drama genre
+Movie.find({ genres: "Drama" })
+
+4. // Movies directed by Christopher Nolan
+Movie.find({ directors: "Christopher Nolan" })
+
+5. // Movies with runtime less than 90 minutes
+Movie.find({ runtime: { $lt: 90 } })
+
+6. // Movies released between 2000 and 2010
+Movie.find({ year: { $gte: 2000, $lte: 2010 } })
+
+7. // Movies that won at least 1 award
+Movie.find({ "awards.wins": { $gt: 0 } })
+
+8. // Movies with more than 1000 IMDB votes
+Movie.find({ "imdb.votes": { $gt: 1000 } })
+
+9. // Movies with exactly 2 genres
+Movie.find({ genres: { $size: 2 } })
+
+10. // Movies where language includes English
+Movie.find({ languages: "English" })
+
+11. // Find movie by exact title
+Movie.findOne({ title: "Inception" })
+
+12. // Movies released before 1950
+Movie.find({ year: { $lt: 1950 } })
+
+13. // Movies where cast includes Leonardo DiCaprio
+Movie.find({ cast: "Leonardo DiCaprio" })
+
+14. // Movies without an IMDB rating
+Movie.find({ "imdb.rating": { $exists: false } })
+
+15. // Movies from USA
+Movie.find({ countries: "USA" })
+
+16. // Movies with PG-13 rating
+Movie.find({ rated: "PG-13" })
+
+17. // Movies released in February 2016
+Movie.find({ released: { $gte: new Date("2016-02-01"), $lte: new Date("2016-02-29") } })
+
+18. // Movies with more than 3 directors
+// Needs aggregation for size > 3
+Movie.aggregate([{ $project: { title: 1, directorCount: { $size: "$directors" } } }, { $match: { directorCount: { $gt: 3 } } }])
+
+19. // Movies where plot contains word "war"
+Movie.find({ plot: /war/i })
+
+20. // Movies with both Action and Adventure genres
+Movie.find({ genres: { $all: ["Action", "Adventure"] } })
+
+// ==============================
+// SORTING, LIMITING, PROJECTION (21–35)
+// ==============================
+21. // Top 10 highest rated movies
+Movie.find().sort({ "imdb.rating": -1 }).limit(10)
+
+22. // Oldest 5 movies
+Movie.find().sort({ year: 1 }).limit(5)
+
+23. // Get only title and year
+Movie.find({}, { title: 1, year: 1, _id: 0 })
+
+24. // Latest 10 released movies
+Movie.find().sort({ released: -1 }).limit(10)
+
+25. // Top 5 movies with most votes
+Movie.find().sort({ "imdb.votes": -1 }).limit(5)
+
+26. // Skip first 20 movies and get next 10
+Movie.find().skip(20).limit(10)
+
+27. // Movies sorted by runtime
+Movie.find().sort({ runtime: 1 })
+
+28. // Movies sorted by awards wins
+Movie.find().sort({ "awards.wins": -1 })
+
+29. // Movies with title and IMDB rating only
+Movie.find({}, { title: 1, "imdb.rating": 1 })
+
+30. // Movies without _id
+Movie.find({}, { _id: 0 })
+
+31. // Find distinct genres
+Movie.distinct("genres")
+
+32. // Count movies released in 2010
+Movie.countDocuments({ year: 2010 })
+
+33. // Count movies per country (aggregation later)
+Movie.aggregate([{ $unwind: "$countries" }, { $group: { _id: "$countries", count: { $sum: 1 } } }])
+
+34. // Movies with runtime 100–120
+Movie.find({ runtime: { $gte: 100, $lte: 120 } })
+
+35. // Movies sorted by year then rating
+Movie.find().sort({ year: -1, "imdb.rating": -1 })
+
+// ======================
+// AGGREGATION BASICS (36–55)
+// ======================
+36. // Count movies per year
+Movie.aggregate([{ $group: { _id: "$year", count: { $sum: 1 } } }])
+
+37. // Average IMDB rating per year
+Movie.aggregate([{ $group: { _id: "$year", avgRating: { $avg: "$imdb.rating" } } }])
+
+38. // Total movies per genre
+Movie.aggregate([{ $unwind: "$genres" }, { $group: { _id: "$genres", count: { $sum: 1 } } }])
+
+39. // Highest rated movie
+Movie.aggregate([{ $sort: { "imdb.rating": -1 } }, { $limit: 1 }])
+
+40. // Movies per country
+Movie.aggregate([{ $unwind: "$countries" }, { $group: { _id: "$countries", count: { $sum: 1 } } }])
+
+41. // Movies with rating above average (two stages)
+Movie.aggregate([
+  { $group: { _id: null, avgRating: { $avg: "$imdb.rating" } } }
+])
+
+42. // Longest movie runtime
+Movie.aggregate([{ $group: { _id: null, maxRuntime: { $max: "$runtime" } } }])
+
+43. // Total awards won by all movies
+Movie.aggregate([{ $group: { _id: null, totalAwards: { $sum: "$awards.wins" } } }])
+
+44. // Movies released per month
+Movie.aggregate([{ $group: { _id: { $month: "$released" }, count: { $sum: 1 } } }])
+
+45. // Movies released per decade
+Movie.aggregate([
+  { $project: { decade: { $subtract: ["$year", { $mod: ["$year", 10] }] } } },
+  { $group: { _id: "$decade", count: { $sum: 1 } } }
+])
+
+46. // Average runtime per genre
+Movie.aggregate([{ $unwind: "$genres" }, { $group: { _id: "$genres", avgRuntime: { $avg: "$runtime" } } }])
+
+47. // Top 5 longest movies
+Movie.aggregate([{ $sort: { runtime: -1 } }, { $limit: 5 }])
+
+48. // Total votes per director
+Movie.aggregate([{ $unwind: "$directors" }, { $group: { _id: "$directors", totalVotes: { $sum: "$imdb.votes" } } }])
+
+49. // Movies with awards > 10
+Movie.aggregate([{ $match: { "awards.wins": { $gt: 10 } } }])
+
+50. // Movies with no director listed
+Movie.find({ directors: { $exists: false } })
+
+// ======================
+// MULTI-COLLECTION LOOKUP (56–75)
+// ======================
+56. // Join movies with comments
+Movie.aggregate([{ $lookup: { from: "comments", localField: "_id", foreignField: "movie_id", as: "comments" } }])
+
+57. // Movies with number of comments
+Movie.aggregate([
+  { $lookup: { from: "comments", localField: "_id", foreignField: "movie_id", as: "comments" } },
+  { $project: { title: 1, commentCount: { $size: "$comments" } } }
+])
+
+58. // Movies with more than 50 comments
+Movie.aggregate([
+  { $lookup: { from: "comments", localField: "_id", foreignField: "movie_id", as: "comments" } },
+  { $match: { $expr: { $gt: [{ $size: "$comments" }, 50] } } }
+])
+
+59. // Comments with movie title
+Comment.aggregate([{ $lookup: { from: "movies", localField: "movie_id", foreignField: "_id", as: "movie" } }, { $unwind: "$movie" }])
+
+60. // Comments with user info
+Comment.aggregate([{ $lookup: { from: "users", localField: "email", foreignField: "email", as: "user" } }])
+
+61. // Movies commented by specific user
+Comment.aggregate([
+  { $match: { email: "test@test.com" } },
+  { $lookup: { from: "movies", localField: "movie_id", foreignField: "_id", as: "movie" } }
+])
+
+62. // Number of comments per movie
+Comment.aggregate([{ $group: { _id: "$movie_id", count: { $sum: 1 } } }])
+
+63. // Top 5 most commented movies
+Comment.aggregate([{ $group: { _id: "$movie_id", count: { $sum: 1 } } }, { $sort: { count: -1 } }, { $limit: 5 }])
+
+64. // Movies played in theaters (basic unwind)
+Theater.aggregate([{ $unwind: "$movieIds" }])
+
+65. // Movies shown in a specific city
+Theater.aggregate([{ $match: { "location.address.city": "New York" } }])
+
+// ======================
+// ADVANCED QUERIES (76–100)
+// ======================
+76. // Movies released in theater X in Feb 2016
+Movie.aggregate([
+  { $match: { released: { $gte: new Date("2016-02-01"), $lte: new Date("2016-02-29") } } },
+  { $lookup: { from: "theaters", localField: "_id", foreignField: "movieIds", as: "theaters" } },
+  { $match: { "theaters.name": "Theater X" } }
+])
+
+77. // Average rating per genre
+Movie.aggregate([{ $unwind: "$genres" }, { $group: { _id: "$genres", avgRating: { $avg: "$imdb.rating" } } }])
+
+78. // Most popular genre by comments
+Movie.aggregate([
+  { $lookup: { from: "comments", localField: "_id", foreignField: "movie_id", as: "comments" } },
+  { $unwind: "$genres" },
+  { $group: { _id: "$genres", totalComments: { $sum: { $size: "$comments" } } } }
+])
+
+79. // Users who commented most
+Comment.aggregate([{ $group: { _id: "$email", count: { $sum: 1 } } }, { $sort: { count: -1 } }])
+
+80. // Movies with no comments
+Movie.aggregate([
+  { $lookup: { from: "comments", localField: "_id", foreignField: "movie_id", as: "comments" } },
+  { $match: { comments: { $size: 0 } } }
+])
+
+81. // Top 5 directors by total IMDB votes
+Movie.aggregate([{ $unwind: "$directors" }, { $group: { _id: "$directors", totalVotes: { $sum: "$imdb.votes" } } }, { $sort: { totalVotes: -1 } }, { $limit: 5 }])
+
+82. // Movies per rating (G, PG, etc)
+Movie.aggregate([{ $group: { _id: "$rated", count: { $sum: 1 } } }])
+
+83. // Movies released per weekday
+Movie.aggregate([{ $project: { dayOfWeek: { $dayOfWeek: "$released" } } }, { $group: { _id: "$dayOfWeek", count: { $sum: 1 } } }])
+
+84. // Top 5 longest runtime per genre
+Movie.aggregate([{ $unwind: "$genres" }, { $sort: { runtime: -1 } }, { $group: { _id: "$genres", movie: { $first: "$title" }, runtime: { $first: "$runtime" } } }])
+
+85. // Movies with most actors
+Movie.aggregate([{ $project: { title: 1, castCount: { $size: "$cast" } } }, { $sort: { castCount: -1 } }, { $limit: 5 }])
+
+86. // Movies with awards > 10 and rating > 8
+Movie.find({ "awards.wins": { $gt: 10 }, "imdb.rating": { $gt: 8 } })
+
+87. // Average runtime per country
+Movie.aggregate([{ $unwind: "$countries" }, { $group: { _id: "$countries", avgRuntime: { $avg: "$runtime" } } }])
+
+88. // Movies with duplicate titles
+Movie.aggregate([{ $group: { _id: "$title", count: { $sum: 1 }, ids: { $push: "$_id" } } }, { $match: { count: { $gt: 1 } } }])
+
+89. // Movies with plot containing "hero" or "villain"
+Movie.find({ plot: { $regex: "hero|villain", $options: "i" } })
+
+90. // Movies released after 2000 sorted by IMDB votes descending
+Movie.find({ year: { $gt: 2000 } }).sort({ "imdb.votes": -1 })
+
+91. // Movies with genres Action but not Adventure
+Movie.find({ genres: "Action", genres: { $ne: "Adventure" } })
+
+92. // Users who commented more than 10 times
+Comment.aggregate([{ $group: { _id: "$email", count: { $sum: 1 } } }, { $match: { count: { $gt: 10 } } }])
+
+93. // Top 5 movies with highest awards
+Movie.aggregate([{ $sort: { "awards.wins": -1 } }, { $limit: 5 }])
+
+94. // Movies released in multiple countries
+Movie.aggregate([{ $project: { title: 1, countryCount: { $size: "$countries" } } }, { $match: { countryCount: { $gt: 1 } } }])
+
+95. // Average IMDB votes per genre
+Movie.aggregate([{ $unwind: "$genres" }, { $group: { _id: "$genres", avgVotes: { $avg: "$imdb.votes" } } }])
+
+96. // Movies with comments containing "amazing"
+Comment.aggregate([{ $match: { text: /amazing/i } }, { $lookup: { from: "movies", localField: "movie_id", foreignField: "_id", as: "movie" } }])
+
+97. // Total awards won per year
+Movie.aggregate([{ $group: { _id: "$year", totalAwards: { $sum: "$awards.wins" } } }])
+
+98. // Movies with runtime > 150 and rating < 7
+Movie.find({ runtime: { $gt: 150 }, "imdb.rating": { $lt: 7 } })
+
+99. // Movies with cast including both Tom Hanks and Meg Ryan
+Movie.find({ cast: { $all: ["Tom Hanks", "Meg Ryan"] } })
+
+100. // Movies with multiple directors
+Movie.aggregate([{ $project: { title: 1, directorCount: { $size: "$directors" } } }, { $match: { directorCount: { $gt: 1 } } }])
